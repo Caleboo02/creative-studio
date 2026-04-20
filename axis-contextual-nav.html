@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AXIS — Contextual Navigation</title>
+<link href="https://fonts.googleapis.com/css2?family=Editorial+New:ital,wght@0,400;1,400&family=Neue+Montreal:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+
+/* ── FONTS (fallbacks since Editorial New isn't on Google) ── */
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,300;1,400&family=DM+Sans:wght@200;300;400;500&display=swap');
+
+:root{
+  --bg:#0a0a0a;
+  --fg:#f0ede6;
+  --accent:#f0ede6;
+  --mid:rgba(240,237,230,0.4);
+  --border:rgba(240,237,230,0.1);
+  --serif:'Playfair Display',Georgia,serif;
+  --sans:'DM Sans',sans-serif;
+  --indicator-w:44px;
+  --ease-out-expo:cubic-bezier(0.16,1,0.3,1);
+  --ease-in-out:cubic-bezier(0.76,0,0.24,1);
+}
+
+html{scroll-behavior:auto;}
+body{
+  background:var(--bg);
+  color:var(--fg);
+  font-family:var(--sans);
+  font-weight:300;
+  overflow-x:hidden;
+  cursor:none;
+  transition:background 0.8s var(--ease-in-out), color 0.8s var(--ease-in-out);
+}
+
+/* ── CURSOR ── */
+#cursor{
+  position:fixed;width:8px;height:8px;
+  background:var(--fg);border-radius:50%;
+  pointer-events:none;z-index:9999;
+  transform:translate(-50%,-50%);
+  transition:width 0.3s var(--ease-out-expo),
+             height 0.3s var(--ease-out-expo),
+             background 0.3s;
+  mix-blend-mode:difference;
+}
+#cursor.expand{width:60px;height:60px;}
+
+/* ── CONTEXTUAL PAGE INDICATOR ── */
+#indicator{
+  position:fixed;
+  right:36px;
+  top:50%;
+  transform:translateY(-50%);
+  z-index:200;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:10px;
+}
+
+.ind-dot-wrap{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:12px;
+  position:relative;
+}
+
+.ind-label{
+  font-size:10px;
+  letter-spacing:0.22em;
+  text-transform:uppercase;
+  color:var(--fg);
+  opacity:0;
+  transform:translateX(8px);
+  transition:opacity 0.4s var(--ease-out-expo),
+             transform 0.4s var(--ease-out-expo);
+  white-space:nowrap;
+  font-weight:500;
+  pointer-events:none;
+}
+
+.ind-dot{
+  width:6px;height:6px;
+  border-radius:50%;
+  background:var(--border);
+  border:1.5px solid var(--mid);
+  cursor:none;
+  transition:all 0.5s var(--ease-out-expo);
+  flex-shrink:0;
+  position:relative;
+}
+.ind-dot::after{
+  content:'';
+  position:absolute;inset:-6px;
+  border-radius:50%;
+}
+.ind-dot.active{
+  background:var(--fg);
+  border-color:var(--fg);
+  box-shadow:0 0 0 3px rgba(240,237,230,0.15);
+}
+.ind-dot-wrap:hover .ind-label{
+  opacity:1;
+  transform:translateX(0);
+}
+.ind-dot-wrap.active .ind-label{
+  opacity:0.4;
+}
+.ind-dot-wrap.active:hover .ind-label{
+  opacity:1;
+}
+
+/* ── FLOATING SECTION NAME PILL ── */
+#pill{
+  position:fixed;
+  right:36px;
+  top:50%;
+  transform:translateY(-50%) translateX(0px);
+  z-index:201;
+  pointer-events:none;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:0;
+}
+
+.pill-inner{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:var(--fg);
+  color:var(--bg);
+  padding:0px 0px;
+  border-radius:100px;
+  overflow:hidden;
+  height:30px;
+  width:30px;
+  transition:width 0.7s var(--ease-out-expo),
+             height 0.4s var(--ease-out-expo),
+             padding 0.5s var(--ease-out-expo),
+             background 0.8s;
+}
+.pill-inner.expanded{
+  width:auto;
+  padding:0 18px 0 14px;
+  gap:10px;
+}
+.pill-dot{
+  width:6px;height:6px;
+  border-radius:50%;
+  background:var(--bg);
+  flex-shrink:0;
+  transition:background 0.5s;
+}
+.pill-text{
+  font-size:10px;
+  letter-spacing:0.2em;
+  text-transform:uppercase;
+  font-weight:500;
+  color:var(--bg);
+  white-space:nowrap;
+  overflow:hidden;
+  max-width:0;
+  opacity:0;
+  transition:max-width 0.6s var(--ease-out-expo),
+             opacity 0.4s var(--ease-out-expo);
+}
+.pill-inner.expanded .pill-text{
+  max-width:200px;
+  opacity:1;
+}
+.pill-num{
+  font-family:var(--serif);
+  font-size:11px;
+  font-weight:400;
+  color:var(--bg);
+  opacity:0.5;
+  flex-shrink:0;
+}
+
+/* ── NAV ── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  padding:32px 52px;
+  display:flex;align-items:center;justify-content:space-between;
+  mix-blend-mode:difference;
+}
+.nav-logo{
+  font-family:var(--serif);font-size:22px;font-weight:700;
+  letter-spacing:0.18em;text-decoration:none;
+  color:var(--fg);
+}
+.nav-links{display:flex;gap:36px;list-style:none;}
+.nav-links a{
+  color:var(--fg);text-decoration:none;
+  font-size:12px;letter-spacing:0.14em;text-transform:uppercase;
+  font-weight:400;opacity:0.5;
+  transition:opacity 0.3s;
+}
+.nav-links a:hover{opacity:1;}
+
+/* ── SECTIONS ── */
+.section{
+  min-height:100vh;
+  display:flex;align-items:center;
+  padding:120px 52px;
+  position:relative;
+  overflow:hidden;
+  transition:background 0.8s var(--ease-in-out);
+}
+
+/* Section themes */
+.section[data-theme="dark"]{background:#0a0a0a;color:#f0ede6;}
+.section[data-theme="warm"]{background:#f5ede0;color:#1a1208;}
+.section[data-theme="green"]{background:#0d1f0a;color:#c8e8b0;}
+.section[data-theme="blue"]{background:#060d1a;color:#a8c8f0;}
+.section[data-theme="cream"]{background:#faf6ee;color:#1a1612;}
+.section[data-theme="red"]{background:#1a0806;color:#f0c8b0;}
+
+/* ── SECTION 1: HERO ── */
+#s1{
+  justify-content:center;
+  flex-direction:column;
+  gap:0;
+}
+.s1-eyebrow{
+  font-size:11px;letter-spacing:0.32em;text-transform:uppercase;
+  opacity:0.4;margin-bottom:32px;
+  display:flex;align-items:center;gap:14px;
+}
+.s1-eyebrow::before{content:'';width:28px;height:1px;background:currentColor;}
+.s1-title{
+  font-family:var(--serif);
+  font-size:clamp(72px,14vw,180px);
+  font-weight:900;
+  line-height:0.88;
+  letter-spacing:-0.03em;
+}
+.s1-title em{
+  font-style:italic;font-weight:400;
+  display:block;
+  padding-left:60px;
+}
+.s1-sub{
+  margin-top:48px;
+  max-width:480px;
+  font-size:16px;
+  opacity:0.55;
+  line-height:1.85;
+}
+.s1-scroll{
+  margin-top:80px;
+  display:flex;align-items:center;gap:16px;
+  font-size:11px;letter-spacing:0.22em;text-transform:uppercase;opacity:0.35;
+}
+.s1-scroll-line{
+  width:40px;height:1px;background:currentColor;
+  position:relative;overflow:hidden;
+}
+.s1-scroll-line::after{
+  content:'';position:absolute;top:0;left:-100%;right:0;bottom:0;
+  background:currentColor;
+  animation:lineAnim 2s ease-in-out infinite;
+}
+@keyframes lineAnim{0%{left:-100%;}100%{left:100%;}}
+
+/* Background elements */
+.bg-num{
+  position:absolute;
+  font-family:var(--serif);
+  font-size:clamp(200px,35vw,420px);
+  font-weight:900;
+  opacity:0.03;
+  right:-60px;top:50%;
+  transform:translateY(-50%);
+  letter-spacing:-0.06em;
+  line-height:1;
+  user-select:none;
+  pointer-events:none;
+}
+
+/* ── SECTION 2: WORK ── */
+#s2{justify-content:flex-start;flex-direction:column;padding-top:160px;}
+.s2-header{margin-bottom:80px;}
+.s2-title{
+  font-family:var(--serif);
+  font-size:clamp(52px,8vw,100px);
+  font-weight:900;
+  line-height:0.95;
+  letter-spacing:-0.02em;
+  max-width:700px;
+}
+.s2-title em{font-style:italic;font-weight:400;}
+.work-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:20px;
+  width:100%;
+}
+.work-card{
+  aspect-ratio:3/4;
+  border-radius:8px;
+  overflow:hidden;
+  position:relative;
+  cursor:none;
+  transition:transform 0.5s var(--ease-out-expo);
+}
+.work-card:hover{transform:translateY(-8px) scale(1.01);}
+.work-card-bg{
+  position:absolute;inset:0;
+  transition:transform 0.6s var(--ease-out-expo);
+}
+.work-card:hover .work-card-bg{transform:scale(1.06);}
+.wc1{background:linear-gradient(160deg,#1a1208,#3d2810,#1a0e08);}
+.wc2{background:linear-gradient(160deg,#0a1a1a,#1a3a2a,#0a1208);}
+.wc3{background:linear-gradient(160deg,#0a0a1a,#1a1a3a,#08080e);}
+.work-card-content{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;justify-content:flex-end;
+  padding:28px;
+  background:linear-gradient(to top,rgba(0,0,0,0.7) 0%,transparent 60%);
+}
+.work-cat{
+  font-size:10px;letter-spacing:0.2em;text-transform:uppercase;
+  opacity:0.5;margin-bottom:8px;color:#f0ede6;
+}
+.work-name{
+  font-family:var(--serif);font-size:22px;font-weight:700;
+  line-height:1.2;color:#f0ede6;
+}
+.work-arrow{
+  position:absolute;top:20px;right:20px;
+  width:40px;height:40px;border-radius:50%;
+  border:1px solid rgba(240,237,230,0.3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;color:#f0ede6;
+  opacity:0;transform:scale(0.8);
+  transition:opacity 0.3s,transform 0.3s;
+}
+.work-card:hover .work-arrow{opacity:1;transform:scale(1);}
+
+/* Decorative shapes in work cards */
+.wc1 .work-card-bg::after{
+  content:'';position:absolute;
+  width:200px;height:200px;border-radius:50%;
+  background:rgba(200,150,42,0.15);
+  top:20%;left:30%;
+}
+.wc2 .work-card-bg::after{
+  content:'';position:absolute;
+  width:160px;height:280px;border-radius:100px;
+  background:rgba(125,196,90,0.12);
+  top:10%;left:40%;
+}
+.wc3 .work-card-bg::after{
+  content:'';position:absolute;
+  width:180px;height:180px;
+  background:rgba(100,130,255,0.12);
+  top:15%;left:25%;
+  transform:rotate(45deg);
+}
+
+/* ── SECTION 3: PROCESS ── */
+#s3{flex-direction:column;justify-content:center;}
+.s3-layout{display:grid;grid-template-columns:1fr 1fr;gap:100px;align-items:center;width:100%;}
+.s3-left .eyebrow{
+  font-size:10px;letter-spacing:0.28em;text-transform:uppercase;
+  opacity:0.45;margin-bottom:20px;
+  display:flex;align-items:center;gap:12px;
+}
+.s3-left .eyebrow::before{content:'';width:20px;height:1px;background:currentColor;}
+.s3-title{
+  font-family:var(--serif);
+  font-size:clamp(40px,5vw,64px);
+  font-weight:900;
+  line-height:1.05;
+  letter-spacing:-0.02em;
+  margin-bottom:32px;
+}
+.s3-title em{font-style:italic;font-weight:400;}
+.s3-body{font-size:15px;opacity:0.55;line-height:1.9;}
+
+.s3-steps{display:flex;flex-direction:column;gap:0;}
+.step{
+  padding:28px 0;
+  border-bottom:1px solid rgba(200,232,176,0.12);
+  display:flex;align-items:flex-start;gap:24px;
+  transition:transform 0.3s var(--ease-out-expo);
+  cursor:none;
+}
+.step:hover{transform:translateX(8px);}
+.step:first-child{padding-top:0;}
+.step-num{
+  font-family:var(--serif);
+  font-size:13px;
+  font-weight:400;
+  opacity:0.3;
+  min-width:32px;
+  padding-top:4px;
+}
+.step-content{}
+.step-title{
+  font-family:var(--serif);
+  font-size:22px;font-weight:700;
+  margin-bottom:8px;
+  letter-spacing:-0.01em;
+}
+.step-desc{font-size:13px;opacity:0.45;line-height:1.75;}
+
+/* ── SECTION 4: ABOUT ── */
+#s4{flex-direction:column;}
+.s4-layout{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:80px;
+  align-items:center;
+  width:100%;
+}
+.s4-visual{
+  position:relative;
+  height:580px;
+}
+.s4-card{
+  position:absolute;
+  border-radius:12px;
+  overflow:hidden;
+}
+.s4-card-main{
+  top:0;left:0;right:48px;bottom:48px;
+  background:linear-gradient(160deg,#1a0a0a,#2d1608,#0e0806);
+}
+.s4-card-sm{
+  bottom:0;right:0;
+  width:200px;height:180px;
+  background:linear-gradient(135deg,#e85d04,#fb923c);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+}
+.s4-card-sm-num{
+  font-family:var(--serif);
+  font-size:52px;font-weight:900;
+  color:#0a0a0a;line-height:1;
+}
+.s4-card-sm-label{
+  font-size:10px;letter-spacing:0.14em;
+  text-transform:uppercase;color:rgba(0,0,0,0.55);
+}
+/* Floating pill on visual -->
+.s4-float{
+  position:absolute;
+  top:24px;right:20px;
+  background:rgba(250,246,238,0.95);
+  backdrop-filter:blur(12px);
+  color:#1a1612;
+  padding:12px 18px;
+  border-radius:100px;
+  font-size:12px;font-weight:500;
+  display:flex;align-items:center;gap:8px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.15);
+}
+.s4-float-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:#e85d04;animation:pulse 1.8s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.5;transform:scale(1.3);}}
+
+.s4-content{}
+.s4-eyebrow{
+  font-size:10px;letter-spacing:0.26em;text-transform:uppercase;
+  opacity:0.4;margin-bottom:20px;
+  display:flex;align-items:center;gap:12px;
+}
+.s4-eyebrow::before{content:'';width:20px;height:1px;background:currentColor;}
+.s4-title{
+  font-family:var(--serif);
+  font-size:clamp(38px,4vw,56px);
+  font-weight:900;line-height:1.05;
+  letter-spacing:-0.02em;
+  margin-bottom:28px;
+}
+.s4-title em{font-style:italic;font-weight:400;}
+.s4-body{font-size:15px;opacity:0.55;line-height:1.9;}
+.s4-body p+p{margin-top:16px;}
+.s4-tags{
+  display:flex;flex-wrap:wrap;gap:10px;
+  margin-top:36px;
+}
+.s4-tag{
+  font-size:11px;letter-spacing:0.12em;text-transform:uppercase;
+  padding:8px 18px;border-radius:100px;
+  border:1px solid rgba(240,200,176,0.2);
+  color:rgba(240,200,176,0.65);
+  transition:all 0.3s;cursor:none;
+}
+.s4-tag:hover{
+  border-color:rgba(240,200,176,0.6);
+  color:rgba(240,200,176,1);
+  background:rgba(240,200,176,0.05);
+}
+
+/* ── SECTION 5: STATS ── */
+#s5{flex-direction:column;justify-content:center;}
+.s5-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:1px;
+  width:100%;
+  background:rgba(168,200,240,0.1);
+}
+.s5-cell{
+  padding:60px 44px;
+  background:#060d1a;
+  transition:background 0.3s;
+  cursor:none;
+}
+.s5-cell:hover{background:#0a1a2e;}
+.s5-num{
+  font-family:var(--serif);
+  font-size:clamp(52px,6vw,80px);
+  font-weight:900;
+  line-height:1;
+  margin-bottom:12px;
+  letter-spacing:-0.03em;
+  background:linear-gradient(135deg,#a8c8f0,#6899d0);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.s5-label{
+  font-size:11px;letter-spacing:0.18em;text-transform:uppercase;
+  color:rgba(168,200,240,0.45);
+}
+.s5-header{margin-bottom:80px;width:100%;}
+.s5-header-title{
+  font-family:var(--serif);
+  font-size:clamp(48px,7vw,88px);
+  font-weight:900;
+  line-height:0.95;
+  letter-spacing:-0.02em;
+  max-width:600px;
+}
+.s5-header-title em{font-style:italic;font-weight:400;color:rgba(168,200,240,0.7);}
+
+/* ── SECTION 6: CONTACT ── */
+#s6{flex-direction:column;justify-content:center;}
+.s6-layout{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:100px;align-items:start;width:100%;
+}
+.s6-title{
+  font-family:var(--serif);
+  font-size:clamp(56px,9vw,120px);
+  font-weight:900;
+  line-height:0.9;
+  letter-spacing:-0.03em;
+  margin-bottom:40px;
+}
+.s6-title em{font-style:italic;font-weight:400;}
+.s6-meta{display:flex;flex-direction:column;gap:20px;}
+.s6-meta-item{
+  display:flex;align-items:center;gap:16px;
+  padding:18px 24px;
+  background:rgba(26,22,18,0.6);
+  border:1px solid rgba(240,237,230,0.08);
+  border-radius:12px;
+  text-decoration:none;
+  color:inherit;
+  transition:border-color 0.3s,background 0.3s,transform 0.3s;
+  cursor:none;
+}
+.s6-meta-item:hover{
+  border-color:rgba(240,237,230,0.25);
+  background:rgba(240,237,230,0.04);
+  transform:translateX(6px);
+}
+.s6-meta-icon{
+  width:42px;height:42px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;flex-shrink:0;
+}
+.s6-meta-label{font-size:10px;letter-spacing:0.18em;text-transform:uppercase;opacity:0.4;display:block;margin-bottom:3px;}
+.s6-meta-value{font-size:14px;font-weight:400;}
+.s6-meta-arrow{margin-left:auto;opacity:0.3;font-size:16px;}
+
+.s6-form{display:flex;flex-direction:column;gap:16px;}
+.fg{display:flex;flex-direction:column;gap:7px;}
+.fg label{font-size:10px;letter-spacing:0.2em;text-transform:uppercase;opacity:0.35;}
+.fg input,.fg textarea,.fg select{
+  background:rgba(240,237,230,0.04);
+  border:1px solid rgba(240,237,230,0.1);
+  color:inherit;font-family:var(--sans);
+  font-size:14px;font-weight:300;
+  padding:14px 18px;border-radius:10px;
+  outline:none;transition:border-color 0.3s,background 0.3s;
+}
+.fg input::placeholder,.fg textarea::placeholder{opacity:0.25;color:inherit;}
+.fg input:focus,.fg textarea:focus,.fg select:focus{
+  border-color:rgba(240,237,230,0.35);
+  background:rgba(240,237,230,0.06);
+}
+.fg select option{background:#1a1612;color:#f0ede6;}
+.fg textarea{min-height:100px;resize:vertical;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.form-btn{
+  background:var(--fg);color:var(--bg);
+  border:none;font-family:var(--sans);
+  font-size:11px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;
+  padding:18px 48px;border-radius:100px;cursor:none;
+  align-self:flex-start;
+  transition:opacity 0.3s,transform 0.2s;
+  box-shadow:0 4px 24px rgba(240,237,230,0.15);
+}
+.form-btn:hover{opacity:0.85;transform:translateY(-2px);}
+
+/* ── REVEAL ANIMATIONS ── */
+.reveal-up{
+  opacity:0;transform:translateY(50px);
+  transition:opacity 1s var(--ease-out-expo),transform 1s var(--ease-out-expo);
+}
+.reveal-up.in{opacity:1;transform:translateY(0);}
+.reveal-left{
+  opacity:0;transform:translateX(-50px);
+  transition:opacity 1s var(--ease-out-expo),transform 1s var(--ease-out-expo);
+}
+.reveal-left.in{opacity:1;transform:translateX(0);}
+.reveal-right{
+  opacity:0;transform:translateX(50px);
+  transition:opacity 1s var(--ease-out-expo),transform 1s var(--ease-out-expo);
+}
+.reveal-right.in{opacity:1;transform:translateX(0);}
+[data-delay="100"]{transition-delay:0.1s;}
+[data-delay="200"]{transition-delay:0.2s;}
+[data-delay="300"]{transition-delay:0.3s;}
+[data-delay="400"]{transition-delay:0.4s;}
+[data-delay="500"]{transition-delay:0.5s;}
+
+/* ── FOOTER ── */
+footer{
+  background:#060606;
+  border-top:1px solid rgba(240,237,230,0.07);
+  padding:60px 52px 36px;
+}
+.footer-inner{
+  display:flex;justify-content:space-between;align-items:flex-end;
+  margin-bottom:40px;flex-wrap:wrap;gap:32px;
+}
+.footer-logo{
+  font-family:var(--serif);font-size:28px;font-weight:900;
+  letter-spacing:0.18em;text-decoration:none;color:var(--fg);
+}
+.footer-links{display:flex;gap:32px;}
+.footer-links a{
+  font-size:12px;letter-spacing:0.12em;text-transform:uppercase;
+  color:rgba(240,237,230,0.35);text-decoration:none;transition:color 0.3s;
+}
+.footer-links a:hover{color:var(--fg);}
+.footer-bottom{
+  border-top:1px solid rgba(240,237,230,0.06);
+  padding-top:24px;
+  display:flex;justify-content:space-between;
+  font-size:12px;color:rgba(240,237,230,0.2);
+  flex-wrap:wrap;gap:10px;
+}
+.footer-bottom a{color:rgba(240,237,230,0.4);text-decoration:none;}
+
+/* ── TRANSITION OVERLAY ── */
+#trans-overlay{
+  position:fixed;inset:0;z-index:500;
+  background:var(--fg);
+  transform:scaleY(0);
+  transform-origin:bottom;
+  pointer-events:none;
+  transition:transform 0s;
+}
+
+/* ── PROGRESS BAR ── */
+#progress{
+  position:fixed;top:0;left:0;right:0;
+  height:2px;background:rgba(240,237,230,0.1);
+  z-index:150;
+}
+#progress-fill{
+  height:100%;background:var(--fg);
+  width:0%;transition:width 0.1s linear;
+}
+
+/* ── SECTION NUMBER ── */
+#sec-num{
+  position:fixed;
+  left:36px;bottom:36px;
+  z-index:200;
+  font-family:var(--serif);
+  font-size:11px;
+  color:var(--fg);
+  opacity:0.2;
+  letter-spacing:0.12em;
+  transition:color 0.8s;
+}
+#sec-total{opacity:0.5;}
+
+/* ── RESPONSIVE ── */
+@media(max-width:900px){
+  nav{padding:20px 24px;}
+  .nav-links{display:none;}
+  .section{padding:100px 24px;}
+  #s2 .work-grid{grid-template-columns:1fr;}
+  .s3-layout,.s4-layout,.s6-layout{grid-template-columns:1fr;gap:50px;}
+  .s5-grid{grid-template-columns:1fr 1fr;}
+  .s4-visual{height:340px;}
+  #indicator,#pill{right:20px;}
+  .form-row{grid-template-columns:1fr;}
+  footer{padding:40px 24px 24px;}
+}
+</style>
+</head>
+<body>
+
+<!-- CURSOR -->
+<div id="cursor"></div>
+
+<!-- PROGRESS BAR -->
+<div id="progress"><div id="progress-fill"></div></div>
+
+<!-- SECTION NUMBER -->
+<div id="sec-num">
+  <span id="sec-cur">01</span> / <span id="sec-total">06</span>
+</div>
+
+<!-- ══ CONTEXTUAL INDICATOR ══ -->
+<div id="indicator">
+  <!-- Generated by JS -->
+</div>
+
+<!-- ══ MORPHING PILL ══ -->
+<div id="pill">
+  <div class="pill-inner" id="pillInner">
+    <span class="pill-dot" id="pillDot"></span>
+    <span class="pill-text" id="pillText"></span>
+    <span class="pill-num" id="pillNum"></span>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <a href="#s1" class="nav-logo">AXIS</a>
+  <ul class="nav-links">
+    <li><a href="#s2">Work</a></li>
+    <li><a href="#s3">Process</a></li>
+    <li><a href="#s4">Studio</a></li>
+    <li><a href="#s6">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- ══ SECTIONS ══ -->
+
+<!-- SECTION 1: HERO -->
+<section class="section" id="s1" data-theme="dark" data-name="Home" data-num="01">
+  <div class="bg-num">01</div>
+  <div class="s1-eyebrow reveal-up">Creative Studio · Lagos</div>
+  <h1 class="s1-title reveal-up" data-delay="100">
+    AXIS<em>Studio</em>
+  </h1>
+  <p class="s1-sub reveal-up" data-delay="200">
+    We design digital experiences that live at the intersection of craft, code, and culture. Award-winning work for ambitious brands.
+  </p>
+  <div class="s1-scroll reveal-up" data-delay="300">
+    <div class="s1-scroll-line"></div>
+    Scroll to explore
+  </div>
+</section>
+
+<!-- SECTION 2: WORK -->
+<section class="section" id="s2" data-theme="warm" data-name="Work" data-num="02">
+  <div class="bg-num">02</div>
+  <div class="s2-header">
+    <div class="s1-eyebrow reveal-up">Selected Projects</div>
+    <h2 class="s2-title reveal-up" data-delay="100">
+      Work that<br><em>moves</em> people
+    </h2>
+  </div>
+  <div class="work-grid">
+    <div class="work-card reveal-up" data-delay="100">
+      <div class="work-card-bg wc1"></div>
+      <div class="work-card-content">
+        <span class="work-cat">E-Commerce · 2024</span>
+        <h3 class="work-name">VYBE HAUS Fashion</h3>
+      </div>
+      <div class="work-arrow">↗</div>
+    </div>
+    <div class="work-card reveal-up" data-delay="200">
+      <div class="work-card-bg wc2"></div>
+      <div class="work-card-content">
+        <span class="work-cat">Restaurant · 2024</span>
+        <h3 class="work-name">TERRA Farm Dining</h3>
+      </div>
+      <div class="work-arrow">↗</div>
+    </div>
+    <div class="work-card reveal-up" data-delay="300">
+      <div class="work-card-bg wc3"></div>
+      <div class="work-card-content">
+        <span class="work-cat">Photography · 2024</span>
+        <h3 class="work-name">Lumina Studio</h3>
+      </div>
+      <div class="work-arrow">↗</div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 3: PROCESS -->
+<section class="section" id="s3" data-theme="green" data-name="Process" data-num="03">
+  <div class="bg-num">03</div>
+  <div class="s3-layout">
+    <div class="s3-left">
+      <div class="eyebrow reveal-up">How We Work</div>
+      <h2 class="s3-title reveal-up" data-delay="100">
+        From idea to<br><em>impact</em>
+      </h2>
+      <p class="s3-body reveal-up" data-delay="200">
+        Every great website starts with deep listening. We follow a proven process that balances strategy with creativity — delivering work that's as effective as it is beautiful.
+      </p>
+    </div>
+    <div class="s3-steps">
+      <div class="step reveal-right" data-delay="0">
+        <span class="step-num">01</span>
+        <div class="step-content">
+          <h3 class="step-title">Discovery</h3>
+          <p class="step-desc">We learn your business, your audience, your goals, and your competition before touching a single pixel.</p>
+        </div>
+      </div>
+      <div class="step reveal-right" data-delay="100">
+        <span class="step-num">02</span>
+        <div class="step-content">
+          <h3 class="step-title">Design & Build</h3>
+          <p class="step-desc">Using AI-powered tools alongside hand-crafted code, we design and build at speed without sacrificing quality.</p>
+        </div>
+      </div>
+      <div class="step reveal-right" data-delay="200">
+        <span class="step-num">03</span>
+        <div class="step-content">
+          <h3 class="step-title">Review & Refine</h3>
+          <p class="step-desc">You review everything. We refine until it's perfect. Your satisfaction is the only metric that matters.</p>
+        </div>
+      </div>
+      <div class="step reveal-right" data-delay="300">
+        <span class="step-num">04</span>
+        <div class="step-content">
+          <h3 class="step-title">Launch & Grow</h3>
+          <p class="step-desc">We deploy, hand over the keys, and stay available for ongoing support as your business grows.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 4: ABOUT -->
+<section class="section" id="s4" data-theme="red" data-name="Studio" data-num="04">
+  <div class="bg-num">04</div>
+  <div class="s4-layout">
+    <div class="s4-visual reveal-left">
+      <div class="s4-card s4-card-main"></div>
+      <div class="s4-card s4-card-sm">
+        <span class="s4-card-sm-num" id="projCount">0+</span>
+        <span class="s4-card-sm-label">Projects Done</span>
+      </div>
+      <div class="s4-float">
+        <span class="s4-float-dot"></span>
+        Available for Work
+      </div>
+    </div>
+    <div class="s4-content reveal-right">
+      <div class="s4-eyebrow">About the Studio</div>
+      <h2 class="s4-title">
+        Crafted with<br><em>intention</em>
+      </h2>
+      <div class="s4-body">
+        <p>AXIS is a one-person creative studio run by Adenika Caleb Ayoola, a web designer and developer based in Ibadan, Nigeria. I build websites that are fast, beautiful, and built to convert.</p>
+        <p>Every project gets my full attention. I combine the best of AI tools with genuine craft — delivering work that would take agencies weeks, in days. No middle management. No junior handoffs. Just one person who cares deeply about the outcome.</p>
+      </div>
+      <div class="s4-tags">
+        <span class="s4-tag">Web Design</span>
+        <span class="s4-tag">Development</span>
+        <span class="s4-tag">AI Integration</span>
+        <span class="s4-tag">Branding</span>
+        <span class="s4-tag">E-Commerce</span>
+        <span class="s4-tag">Deployment</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 5: STATS -->
+<section class="section" id="s5" data-theme="blue" data-name="Numbers" data-num="05">
+  <div class="bg-num">05</div>
+  <div class="s5-header">
+    <div class="s1-eyebrow reveal-up" style="color:rgba(168,200,240,0.5);">By the Numbers</div>
+    <h2 class="s5-header-title reveal-up" data-delay="100">
+      Results that<br><em>speak</em>
+    </h2>
+  </div>
+  <div class="s5-grid">
+    <div class="s5-cell reveal-up" data-delay="0">
+      <div class="s5-num" data-count="48">0</div>
+      <div class="s5-label">Projects Delivered</div>
+    </div>
+    <div class="s5-cell reveal-up" data-delay="100">
+      <div class="s5-num" data-count="100">0</div>
+      <div class="s5-label">% Client Satisfaction</div>
+    </div>
+    <div class="s5-cell reveal-up" data-delay="200">
+      <div class="s5-num" data-count="3">0</div>
+      <div class="s5-label">Days Avg. Delivery</div>
+    </div>
+    <div class="s5-cell reveal-up" data-delay="300">
+      <div class="s5-num" data-count="12">0</div>
+      <div class="s5-label">Industries Served</div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 6: CONTACT -->
+<section class="section" id="s6" data-theme="cream" data-name="Contact" data-num="06">
+  <div class="bg-num" style="opacity:0.04;color:#1a1612;">06</div>
+  <div class="s6-layout">
+    <div>
+      <h2 class="s6-title reveal-left">
+        Let's<br>build<br><em>together</em>
+      </h2>
+      <div class="s6-meta">
+        <a href="https://wa.me/2347068992454" class="s6-meta-item reveal-left" data-delay="100">
+          <div class="s6-meta-icon" style="background:rgba(26,22,18,0.08);">💬</div>
+          <div>
+            <span class="s6-meta-label">WhatsApp</span>
+            <span class="s6-meta-value">+234 706 899 2454</span>
+          </div>
+          <span class="s6-meta-arrow">↗</span>
+        </a>
+        <a href="mailto:calebadenika@gmail.com" class="s6-meta-item reveal-left" data-delay="200">
+          <div class="s6-meta-icon" style="background:rgba(26,22,18,0.08);">✉️</div>
+          <div>
+            <span class="s6-meta-label">Email</span>
+            <span class="s6-meta-value">calebadenika@gmail.com</span>
+          </div>
+          <span class="s6-meta-arrow">↗</span>
+        </a>
+        <div class="s6-meta-item reveal-left" data-delay="300">
+          <div class="s6-meta-icon" style="background:rgba(26,22,18,0.08);">📍</div>
+          <div>
+            <span class="s6-meta-label">Location</span>
+            <span class="s6-meta-value">Ibadan, Nigeria</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <form class="s6-form reveal-right" onsubmit="handleContact(event)">
+      <div class="form-row">
+        <div class="fg"><label>Name</label><input type="text" placeholder="Your name" required/></div>
+        <div class="fg"><label>Email</label><input type="email" placeholder="your@email.com" required/></div>
+      </div>
+      <div class="fg">
+        <label>Project Type</label>
+        <select>
+          <option>Website Design & Development</option>
+          <option>E-Commerce Store</option>
+          <option>AI-Powered Website</option>
+          <option>Portfolio / Personal Site</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="fg"><label>Message</label><textarea placeholder="Tell me about your project..."></textarea></div>
+      <button type="submit" class="form-btn">Send Message →</button>
+    </form>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <a href="#s1" class="footer-logo">AXIS</a>
+    <div class="footer-links">
+      <a href="#s2">Work</a>
+      <a href="#s3">Process</a>
+      <a href="#s4">Studio</a>
+      <a href="#s6">Contact</a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2025 AXIS Studio · Adenika Caleb Ayoola</span>
+    <span>Ibadan, Nigeria</span>
+  </div>
+</footer>
+
+<script>
+// ══ SECTION CONFIG ══
+const sections = [
+  { id:'s1', name:'Home',    num:'01', theme:'dark',  bg:'#0a0a0a', fg:'#f0ede6', accent:'#f0ede6' },
+  { id:'s2', name:'Work',    num:'02', theme:'warm',  bg:'#f5ede0', fg:'#1a1208', accent:'#e85d04' },
+  { id:'s3', name:'Process', num:'03', theme:'green', bg:'#0d1f0a', fg:'#c8e8b0', accent:'#7dc45a' },
+  { id:'s4', name:'Studio',  num:'04', theme:'red',   bg:'#1a0806', fg:'#f0c8b0', accent:'#fb923c' },
+  { id:'s5', name:'Numbers', num:'05', theme:'blue',  bg:'#060d1a', fg:'#a8c8f0', accent:'#6899d0' },
+  { id:'s6', name:'Contact', num:'06', theme:'cream', bg:'#faf6ee', fg:'#1a1612', accent:'#e85d04' },
+];
+
+// ══ CURSOR ══
+const cursor = document.getElementById('cursor');
+let mx=0,my=0;
+document.addEventListener('mousemove', e => {
+  mx=e.clientX; my=e.clientY;
+  cursor.style.left = mx+'px';
+  cursor.style.top = my+'px';
+});
+document.querySelectorAll('a,button,.work-card,.step,.s4-tag,.s5-cell').forEach(el=>{
+  el.addEventListener('mouseenter',()=>cursor.classList.add('expand'));
+  el.addEventListener('mouseleave',()=>cursor.classList.remove('expand'));
+});
+
+// ══ BUILD INDICATOR DOTS ══
+const indicator = document.getElementById('indicator');
+sections.forEach((s,i) => {
+  const wrap = document.createElement('div');
+  wrap.className = 'ind-dot-wrap';
+  wrap.dataset.idx = i;
+  wrap.innerHTML = `
+    <span class="ind-label">${s.name}</span>
+    <div class="ind-dot" id="dot-${i}"></div>
+  `;
+  wrap.addEventListener('click', () => {
+    document.getElementById(s.id).scrollIntoView({behavior:'smooth'});
+  });
+  indicator.appendChild(wrap);
+});
+
+// ══ PILL ELEMENT ══
+const pillInner = document.getElementById('pillInner');
+const pillText  = document.getElementById('pillText');
+const pillNum   = document.getElementById('pillNum');
+const pillDot   = document.getElementById('pillDot');
+
+// ══ TEXT SCRAMBLE ══
+const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+function scramble(el, text, duration=600) {
+  let start = null;
+  const original = text.toUpperCase();
+  function step(ts) {
+    if (!start) start = ts;
+    const p = Math.min((ts - start) / duration, 1);
+    let out = '';
+    for (let i=0; i<original.length; i++) {
+      if (i < Math.floor(p * original.length)) {
+        out += original[i];
+      } else {
+        out += chars[Math.floor(Math.random()*chars.length)];
+      }
+    }
+    el.textContent = out;
+    if (p < 1) requestAnimationFrame(step);
+    else el.textContent = original;
+  }
+  requestAnimationFrame(step);
+}
+
+// ══ ACTIVE SECTION TRACKER ══
+let currentIdx = -1;
+let pillTimeout;
+let pillVisible = false;
+
+function setSection(idx) {
+  if (idx === currentIdx) return;
+  currentIdx = idx;
+  const s = sections[idx];
+
+  // Update body theme
+  document.body.style.setProperty('--fg', s.fg);
+
+  // Update dots
+  document.querySelectorAll('.ind-dot').forEach((d,i)=>{
+    d.classList.toggle('active', i===idx);
+    d.style.background = i===idx ? s.fg : '';
+    d.style.borderColor = i===idx ? s.fg : '';
+    if(i===idx) d.style.boxShadow = `0 0 0 3px ${s.fg}22`;
+    else d.style.boxShadow='';
+  });
+  document.querySelectorAll('.ind-dot-wrap').forEach((w,i)=>{
+    w.classList.toggle('active', i===idx);
+  });
+
+  // Update section number
+  document.getElementById('sec-cur').textContent = s.num;
+
+  // Pill animation
+  clearTimeout(pillTimeout);
+
+  // Expand pill with scrambled text
+  pillInner.classList.add('expanded');
+  pillDot.style.background = s.bg;
+  pillNum.textContent = s.num;
+  pillInner.style.background = s.fg;
+  pillInner.style.color = s.bg;
+  scramble(pillText, s.name, 500);
+  pillText.style.color = s.bg;
+  pillNum.style.color = s.bg;
+  pillDot.style.background = s.bg;
+
+  // Collapse after 2.5s
+  pillTimeout = setTimeout(() => {
+    pillInner.classList.remove('expanded');
+  }, 2600);
+
+  // Update progress fill color
+  document.getElementById('progress-fill').style.background = s.fg;
+}
+
+// ══ SCROLL OBSERVER ══
+const sectionEls = sections.map(s=>document.getElementById(s.id));
+const sectionObserver = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting) {
+      const idx = sectionEls.indexOf(e.target);
+      if(idx!==-1) setSection(idx);
+    }
+  });
+},{threshold:0.4});
+sectionEls.forEach(el=>sectionObserver.observe(el));
+
+// ══ PROGRESS BAR ══
+const progressFill = document.getElementById('progress-fill');
+window.addEventListener('scroll',()=>{
+  const h = document.documentElement.scrollHeight - window.innerHeight;
+  progressFill.style.width = (scrollY/h*100)+'%';
+});
+
+// ══ REVEAL ANIMATIONS ══
+const revealObs = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting) {
+      setTimeout(()=>e.target.classList.add('in'), parseInt(e.target.dataset.delay||0));
+    }
+  });
+},{threshold:0.15});
+document.querySelectorAll('.reveal-up,.reveal-left,.reveal-right').forEach(el=>revealObs.observe(el));
+
+// ══ COUNTERS ══
+const countObs = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting && !e.target.dataset.done) {
+      e.target.dataset.done='1';
+      const t = parseInt(e.target.dataset.count);
+      let c=0; const step=t/50;
+      const iv=setInterval(()=>{
+        c=Math.min(c+step,t);
+        const v=Math.floor(c);
+        e.target.textContent = t===100 ? v+'%' : v+'+';
+        if(c>=t) clearInterval(iv);
+      },25);
+    }
+  });
+},{threshold:0.5});
+document.querySelectorAll('[data-count]').forEach(el=>countObs.observe(el));
+
+// Project counter
+const projObs = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting && !e.target.dataset.done){
+      e.target.dataset.done='1';
+      let c=0;const iv=setInterval(()=>{
+        c=Math.min(c+1,12);
+        e.target.textContent=c+'+';
+        if(c>=12) clearInterval(iv);
+      },50);
+    }
+  });
+},{threshold:0.5});
+const pc=document.getElementById('projCount');
+if(pc) projObs.observe(pc);
+
+// ══ MAGNETIC INDICATOR DOTS ══
+document.querySelectorAll('.ind-dot-wrap').forEach(wrap=>{
+  const dot = wrap.querySelector('.ind-dot');
+  wrap.addEventListener('mousemove',e=>{
+    const r=dot.getBoundingClientRect();
+    const cx=r.left+r.width/2, cy=r.top+r.height/2;
+    const dx=(e.clientX-cx)*0.5, dy=(e.clientY-cy)*0.5;
+    dot.style.transform=`translate(${dx}px,${dy}px) scale(1.4)`;
+    dot.style.transition='transform 0.1s ease';
+  });
+  wrap.addEventListener('mouseleave',()=>{
+    dot.style.transform='';
+    dot.style.transition='transform 0.5s var(--ease-out-expo), all 0.5s var(--ease-out-expo)';
+  });
+});
+
+// ══ MAGNETIC BUTTONS ══
+document.querySelectorAll('.form-btn,.nav-reserve').forEach(btn=>{
+  btn.addEventListener('mousemove',e=>{
+    const r=btn.getBoundingClientRect();
+    const x=(e.clientX-r.left-r.width/2)*.3;
+    const y=(e.clientY-r.top-r.height/2)*.3;
+    btn.style.transform=`translate(${x}px,${y}px)`;
+    btn.style.transition='transform 0.08s ease';
+  });
+  btn.addEventListener('mouseleave',()=>{
+    btn.style.transform='';
+    btn.style.transition='transform 0.5s var(--ease-out-expo), opacity 0.3s';
+  });
+});
+
+// ══ 3D TILT ON WORK CARDS ══
+document.querySelectorAll('.work-card').forEach(card=>{
+  card.addEventListener('mousemove',e=>{
+    const r=card.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width-.5;
+    const y=(e.clientY-r.top)/r.height-.5;
+    card.style.transform=`perspective(600px) rotateY(${x*14}deg) rotateX(${-y*10}deg) translateY(-8px) scale(1.01)`;
+    card.style.transition='transform 0.08s ease';
+  });
+  card.addEventListener('mouseleave',()=>{
+    card.style.transform='';
+    card.style.transition='transform 0.6s var(--ease-out-expo)';
+  });
+});
+
+// ══ SECTION THEME TEXT COLORS ══
+// Update .s6-meta-item styles for light section
+const style=document.createElement('style');
+style.textContent=`
+  #s6 .s6-meta-item{background:rgba(26,22,18,0.06);border-color:rgba(26,22,18,0.1);}
+  #s6 .s6-meta-item:hover{background:rgba(26,22,18,0.1);border-color:rgba(26,22,18,0.2);}
+  #s6 .fg input,#s6 .fg textarea,#s6 .fg select{background:rgba(26,22,18,0.04);border-color:rgba(26,22,18,0.12);color:#1a1612;}
+  #s6 .fg input:focus,#s6 .fg textarea:focus,#s6 .fg select:focus{border-color:rgba(26,22,18,0.3);}
+  #s6 .form-btn{background:#1a1612;color:#faf6ee;}
+  #s6 .fg label{color:rgba(26,22,18,0.4);}
+  #s6 .fg input::placeholder,#s6 .fg textarea::placeholder{color:rgba(26,22,18,0.25);}
+  #s6 .s6-meta-arrow{opacity:0.25;}
+`;
+document.head.appendChild(style);
+
+// ══ FORM ══
+function handleContact(e) {
+  e.preventDefault();
+  const btn=e.target.querySelector('.form-btn');
+  btn.textContent='Message Sent ✓';
+  const origBg=btn.style.background;
+  btn.style.background='#4a8f35';
+  btn.style.color='#fff';
+  setTimeout(()=>{
+    btn.textContent='Send Message →';
+    btn.style.background=origBg;
+    btn.style.color='';
+    e.target.reset();
+  },3000);
+}
+
+// ══ SMOOTH SCROLL ══
+document.querySelectorAll('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{
+    const t=document.querySelector(a.getAttribute('href'));
+    if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth'});}
+  });
+});
+
+// Init
+setSection(0);
+</script>
+</body>
+</html>
